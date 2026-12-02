@@ -108,12 +108,29 @@ WSGI_APPLICATION = 'dirtyfellow.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.mysql',
+#         'NAME': BASE_DIR / 'db.sqlite3',
+#     }
+# }
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
     }
 }
+
+# Render's disk is wiped on every restart/redeploy, so a local SQLite file loses
+# everything added in admin. Set DATABASE_URL (a hosted Postgres, e.g. Render
+# Postgres / Supabase / Neon) and the data is kept permanently.
+if os.environ.get("DATABASE_URL"):
+    import dj_database_url
+    DATABASES['default'] = dj_database_url.parse(
+        os.environ["DATABASE_URL"], conn_max_age=600, ssl_require=True
+    )
+elif ON_RENDER:
+    print("WARNING: DATABASE_URL is not set - admin changes will be lost on restart.")
 
 
 # Password validation
@@ -157,6 +174,31 @@ WHITENOISE_USE_FINDERS = True
 
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+# Uploaded files (photos, videos, PDFs) are also wiped on Render. When these
+# S3-compatible bucket settings are present (Supabase Storage, Cloudflare R2,
+# AWS S3...), uploads are stored in the bucket instead and survive restarts.
+if os.environ.get("AWS_STORAGE_BUCKET_NAME"):
+    STORAGES["default"] = {"BACKEND": "storages.backends.s3.S3Storage"}
+    AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID")
+    AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY")
+    AWS_STORAGE_BUCKET_NAME = os.environ["AWS_STORAGE_BUCKET_NAME"]
+    AWS_S3_ENDPOINT_URL = os.environ.get("AWS_S3_ENDPOINT_URL")      # needed for Supabase / R2
+    AWS_S3_REGION_NAME = os.environ.get("AWS_S3_REGION_NAME", "auto")
+    AWS_S3_CUSTOM_DOMAIN = os.environ.get("AWS_S3_CUSTOM_DOMAIN")    # public URL host of the bucket
+    AWS_QUERYSTRING_AUTH = os.environ.get("AWS_QUERYSTRING_AUTH", "False").lower() in ("1", "true", "yes")
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_DEFAULT_ACL = None
+    # Supabase / R2 need path-style URLs and v4 signatures
+    AWS_S3_ADDRESSING_STYLE = os.environ.get("AWS_S3_ADDRESSING_STYLE", "path")
+    AWS_S3_SIGNATURE_VERSION = "s3v4"
+elif ON_RENDER:
+    print("WARNING: AWS_STORAGE_BUCKET_NAME is not set - uploaded photos/videos will be lost on restart.")
 
 
 # Email
