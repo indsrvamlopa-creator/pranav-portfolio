@@ -201,6 +201,17 @@ elif ON_RENDER:
     print("WARNING: AWS_STORAGE_BUCKET_NAME is not set - uploaded photos/videos will be lost on restart.")
 
 
+# Print full error tracebacks (e.g. Server Error 500) to the Render logs
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+    },
+}
+
+
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
